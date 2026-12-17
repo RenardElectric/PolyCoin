@@ -1,6 +1,6 @@
 package polycube.polycoin.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -17,6 +17,8 @@ import polycube.polycore.commands.PolyCommand;
 import polycube.polycore.text.TextComponents;
 
 import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.List;
 
 public final class PayCommand extends PolyCommand {
     public PayCommand() {
@@ -32,9 +34,11 @@ public final class PayCommand extends PolyCommand {
     public LiteralArgumentBuilder<CommandSourceStack> getCommand(String name) {
         return super.getCommand(name).then(
                 Commands.argument("player", EntityArgument.player())
-                        .suggests((context, builder) -> PolyCoinIdentifierArgument.suggestIds(
-                                context.getSource().getOnlinePlayerNames(), builder, "help"
-                        ))
+                        .suggests(suggest((context, builder) -> {
+                            var server = context.getSource().server();
+                            if (server == null) return List.of();
+                            return PolyCoinIdentifierArgument.suggestIds(Arrays.stream(server.getPlayerNames()).toList(), builder, "help");
+                        }))
                         .then(AccountArgument.transferArguments(this, "player", this::pay))
         );
     }
@@ -43,7 +47,7 @@ public final class PayCommand extends PolyCommand {
         var source = context.getSource();
         var sender = AccountArgument.getOwner(this, context);
         var target = EntityArgument.getPlayer(context, "player");
-        BigInteger amount = AmountArgument.parse(this, StringArgumentType.getString(context, "amount"), false);
+        BigInteger amount = AmountArgument.parse(this, StringArgument.getString(context, "amount"), false);
         String sourceAccountId = PolyCoinIdentifierArgument.getOptionalId(context, "from");
         String targetAccountId = PolyCoinIdentifierArgument.getOptionalId(context, "to");
 

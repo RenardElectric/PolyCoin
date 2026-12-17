@@ -1,6 +1,6 @@
 package polycube.polycoin.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -33,13 +33,13 @@ public final class BalanceCommand extends PolyCommand {
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand(String name) {
         var command = super.getCommand(name).executes(context -> showBalance(context, null));
-        var account = Commands.argument("account", StringArgumentType.string())
-                .suggests((context, builder) -> AccountArgument.suggestAccounts(this, context, builder, "help", "set", "add", "remove"))
-                .executes(context -> showBalance(context, StringArgumentType.getString(context, "account")));
+        var account = Commands.argument("account", StringArgument.string())
+                .suggests(suggest((context, builder) -> AccountArgument.suggestAccounts(this, context, builder, "help", "set", "add", "remove")))
+                .executes(context -> showBalance(context, StringArgument.getString(context, "account")));
         for (BalanceOperation operation : BalanceOperation.values()) {
             var adjustment = Commands.literal(operation.name().toLowerCase(Locale.ROOT))
-                    .requires(source -> hasPermission(source, PermissionLevel.GAMEMASTERS))
-                    .then(Commands.argument("amount", StringArgumentType.word())
+                    .requires(hasPermission(PermissionLevel.GAMEMASTERS))
+                    .then(Commands.argument("amount", StringArgument.word())
                             .executes(context -> adjustBalance(context, operation)));
             account.then(adjustment);
             command.then(adjustment);
@@ -63,7 +63,7 @@ public final class BalanceCommand extends PolyCommand {
     private int adjustBalance(CommandContext<CommandSourceStack> context, BalanceOperation operation) throws CommandSyntaxException {
         var source = context.getSource();
         var owner = AccountArgument.getOwner(this, context);
-        var amount = AmountArgument.parse(this, StringArgumentType.getString(context, "amount"), operation == BalanceOperation.SET);
+        var amount = AmountArgument.parse(this, StringArgument.getString(context, "amount"), operation == BalanceOperation.SET);
         var data = PolyCoin.INSTANCE.getData(source.getServer());
         Component message;
 

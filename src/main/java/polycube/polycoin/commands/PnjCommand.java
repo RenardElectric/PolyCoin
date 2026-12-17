@@ -1,7 +1,7 @@
 package polycube.polycoin.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.math.Transformation;
@@ -59,38 +59,38 @@ public final class PnjCommand extends PolyCommand {
 
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand(String name) {
-        var currency = Commands.argument("currency", StringArgumentType.string())
-                .suggests(CurrencyArgument::suggestCurrencies)
+        var currency = Commands.argument("currency", StringArgument.string())
+                .suggests(suggest(CurrencyArgument::suggestCurrencies))
                 .executes(context -> spawn(
                         context.getSource(),
-                        IntegerArgumentType.getInteger(context, "limit"),
-                        StringArgumentType.getString(context, "currency")
+                        IntegerArgument.getInteger(context, "limit"),
+                        StringArgument.getString(context, "currency")
                 ))
                 .then(Commands.argument("pos", Vec3Argument.vec3())
                         .then(Commands.argument("rotation", RotationArgument.rotation())
                                 .executes(context -> spawn(
                                         context.getSource(),
-                                        IntegerArgumentType.getInteger(context, "limit"),
-                                        StringArgumentType.getString(context, "currency"),
+                                        IntegerArgument.getInteger(context, "limit"),
+                                        StringArgument.getString(context, "currency"),
                                         Vec3Argument.getVec3(context, "pos"),
                                         RotationArgument.getRotation(context, "rotation").getRotation(context.getSource())
                                 ))));
-        var limit = Commands.argument("limit", IntegerArgumentType.integer(1, MAX_ENTRY_LIMIT))
+        var limit = Commands.argument("limit", IntegerArgument.integer(1, MAX_ENTRY_LIMIT))
                 .executes(context -> spawn(
                         context.getSource(),
-                        IntegerArgumentType.getInteger(context, "limit"),
+                        IntegerArgument.getInteger(context, "limit"),
                         null
                 ))
                 .then(currency);
 
         return super.getCommand(name)
                 .then(limit)
-                .then(Commands.argument("currency", StringArgumentType.string())
-                        .suggests((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "help"))
+                .then(Commands.argument("currency", StringArgument.string())
+                        .suggests(suggest((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "help")))
                         .executes(context -> spawn(
                                 context.getSource(),
                                 ENTRY_LIMIT,
-                                StringArgumentType.getString(context, "currency")
+                                StringArgument.getString(context, "currency")
                         )));
     }
 

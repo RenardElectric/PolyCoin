@@ -2,18 +2,17 @@ package polycube.polycoin.commands.commandArguments;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
-import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import polycube.polycoin.PolyCoin;
@@ -21,9 +20,11 @@ import polycube.polycoin.economy.PolyCoinEconomyAccount;
 import polycube.polycoin.economy.PolyCoinEconomyData;
 import polycube.polycore.commands.PolyCommand;
 
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+
+import static polycube.polycore.commands.PolyCommand.suggest;
 
 public final class AccountArgument {
     public static final String OWNER_ARGUMENT = "asPlayer";
@@ -42,14 +43,18 @@ public final class AccountArgument {
 
     private AccountArgument() {}
 
-    public static boolean isActingAs(CommandContext<CommandSourceStack> context) {
+    public static boolean isActingAs(CommandContext<?> context) {
         return PolyCoinIdentifierArgument.hasArgument(context, OWNER_ARGUMENT);
     }
 
     public static GameProfile getOwner(PolyCommand command, CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        if (!isActingAs(context)) return context.getSource().getPlayerOrException().getGameProfile();
+        return getOwner(command, context, context.getSource());
+    }
 
-        var owners = GameProfileArgument.getGameProfiles(context, OWNER_ARGUMENT);
+    private static GameProfile getOwner(PolyCommand command, CommandContext<?> context, CommandSourceStack source) throws CommandSyntaxException {
+        if (!isActingAs(context)) return source.getPlayerOrException().getGameProfile();
+
+        var owners = context.getArgument(OWNER_ARGUMENT, GameProfileArgument.Result.class).getNames(source);
         if (owners.size() != 1) throw SINGLE_OWNER_REQUIRED.apply(command).create();
         var owner = owners.iterator().next();
         return new GameProfile(owner.id(), owner.name());
@@ -102,16 +107,16 @@ public final class AccountArgument {
             PolyCommand command, @Nullable String playerKey,
             Command<CommandSourceStack> execute
     ) {
-        var amount = Commands.argument("amount", StringArgumentType.word()).executes(execute);
+        var amount = Commands.argument("amount", StringArgument.word()).executes(execute);
         for (String side : new String[]{"from", "to"}) {
             String other = side.equals("from") ? "to" : "from";
             amount.then(Commands.literal(side).then(
-                    Commands.argument(side, StringArgumentType.string())
-                            .suggests((context, builder) -> suggestTransferAccounts(command, context, builder, playerKey, side, other))
+                    Commands.argument(side, StringArgument.string())
+                            .suggests(suggest((context, builder) -> suggestTransferAccounts(command, context, builder, playerKey, side, other)))
                             .executes(execute)
                             .then(Commands.literal(other).then(
-                                    Commands.argument(other, StringArgumentType.string())
-                                            .suggests((context, builder) -> suggestTransferAccounts(command, context, builder, playerKey, other, side))
+                                    Commands.argument(other, StringArgument.string())
+                                            .suggests(suggest((context, builder) -> suggestTransferAccounts(command, context, builder, playerKey, other, side)))
                                             .executes(execute)
                             ))
             ));
@@ -119,29 +124,36 @@ public final class AccountArgument {
         return amount;
     }
 
-    public static CompletableFuture<Suggestions> suggestAccounts(
-            PolyCommand command, CommandContext<CommandSourceStack> context,
+    public static List<String> suggestAccounts(
+            PolyCommand command, CommandContext<? extends SuggestionContext> context,
             SuggestionsBuilder builder, String... literalSiblings
     ) {
         try {
-            var data = PolyCoin.INSTANCE.getData(context.getSource().getServer());
-            return PolyCoinIdentifierArgument.suggestIds(data.getAccounts(getOwner(command, context).id()).keySet(), builder, literalSiblings);
+            var server = context.getSource().server();
+            if (server == null) return List.of();
+            if (!(context.getSource().entity() instanceof net.minecraft.server.level.ServerPlayer player)) return List.of();
+            var data = PolyCoin.INSTANCE.getData(server);
+            return PolyCoinIdentifierArgument.suggestIds(data.getAccounts(getOwner(command, context, player.createCommandSourceStack()).id()).keySet(), builder, literalSiblings);
         } catch (CommandSyntaxException exception) {
-            return builder.buildFuture();
+            return List.of();
         }
     }
 
-    private static CompletableFuture<Suggestions> suggestTransferAccounts(
-            PolyCommand command, CommandContext<CommandSourceStack> context,
+    private static List<String> suggestTransferAccounts(
+            PolyCommand command, CommandContext<? extends SuggestionContext> context,
             SuggestionsBuilder builder, @Nullable String playerKey,
             String side, String otherSide
     ) {
         try {
-            UUID sourceOwner = getOwner(command, context).id();
-            UUID targetOwner = playerKey == null ? sourceOwner : EntityArgument.getPlayer(context, playerKey).getUUID();
+            if (!(context.getSource().entity() instanceof net.minecraft.server.level.ServerPlayer player)) return List.of();
+            var source = player.createCommandSourceStack();
+            UUID sourceOwner = getOwner(command, context, source).id();
+            UUID targetOwner = playerKey == null ? sourceOwner : context.getArgument(playerKey, net.minecraft.commands.arguments.selector.EntitySelector.class).findSinglePlayer(source).getUUID();
             UUID suggestedOwner = side.equals("from") ? sourceOwner : targetOwner;
             UUID otherOwner = side.equals("from") ? targetOwner : sourceOwner;
-            var data = PolyCoin.INSTANCE.getData(context.getSource().getServer());
+            var server = context.getSource().server();
+            if (server == null) return List.of();
+            var data = PolyCoin.INSTANCE.getData(server);
             String otherId = PolyCoinIdentifierArgument.getOptionalId(context, otherSide);
             // The first explicit account may select any currency; the second must match it.
             if (otherId == null) {
@@ -153,7 +165,7 @@ public final class AccountArgument {
                     .toList();
             return PolyCoinIdentifierArgument.suggestIds(ids, builder);
         } catch (CommandSyntaxException exception) {
-            return builder.buildFuture();
+            return List.of();
         }
     }
 }

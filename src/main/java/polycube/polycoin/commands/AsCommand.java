@@ -31,7 +31,7 @@ public final class AsCommand extends PolyCommand {
         }
         // Do not add a literal "help" here: it would shadow a player named help.
         return Commands.literal(name)
-                .requires(source -> hasPermission(source, getPermissionLevel()))
+                .requires(hasPermission(getPermissionLevel()))
                 .executes(context -> execute(context.getSource()))
                 .then(player);
     }

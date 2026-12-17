@@ -12,7 +12,9 @@ repositories {
     }
     maven {
         url = "https://jitpack.io"
-        content {includeGroup "com.github.renardelectric"}
+        content {
+            includeGroupByRegex "com.github.*"
+        }
     }
 }
 
@@ -51,7 +53,7 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     implementation include("eu.pb4:common-economy-api:${common_economy_api_version}")
-    implementation include("com.github.renardelectric:polycore:${polycore_version}")
+    implementation "com.github.renardelectric:polycore:${polycore_version}"
 }
 
 processResources {
@@ -62,7 +64,8 @@ processResources {
             minecraft_version: minecraft_version,
             loader_version: loader_version,
             java_version: java_version,
-            fabric_api_version: fabric_api_version
+            fabric_api_version: fabric_api_version,
+            polycore_version: polycore_version
     ]
     inputs.properties(resourceProperties)
     filesMatching("fabric.mod.json") {

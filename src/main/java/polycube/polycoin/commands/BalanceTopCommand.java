@@ -1,7 +1,7 @@
 package polycube.polycoin.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
@@ -37,25 +37,25 @@ public final class BalanceTopCommand extends PolyCommand {
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand(String name) {
         return super.getCommand(name).then(
-                Commands.argument("limit", IntegerArgumentType.integer(1, MAX_ENTRY_LIMIT))
+                Commands.argument("limit", IntegerArgument.integer(1, MAX_ENTRY_LIMIT))
                         .executes(context -> showLeaderboard(
                                 context.getSource(),
-                                IntegerArgumentType.getInteger(context, "limit"),
+                                IntegerArgument.getInteger(context, "limit"),
                                 null
                         ))
                         .then(
-                                Commands.argument("currency", StringArgumentType.string())
-                                        .suggests(CurrencyArgument::suggestCurrencies)
+                                Commands.argument("currency", StringArgument.string())
+                                        .suggests(suggest(CurrencyArgument::suggestCurrencies))
                                         .executes(context -> showLeaderboard(
                                                 context.getSource(),
-                                                IntegerArgumentType.getInteger(context, "limit"),
-                                                StringArgumentType.getString(context, "currency")
+                                                IntegerArgument.getInteger(context, "limit"),
+                                                StringArgument.getString(context, "currency")
                                         ))
                         )
-        ).then(Commands.argument("currency", StringArgumentType.string())
-                .suggests((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "help"))
+        ).then(Commands.argument("currency", StringArgument.string())
+                .suggests(suggest((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "help")))
                 .executes(context -> showLeaderboard(context.getSource(), ENTRY_LIMIT,
-                        StringArgumentType.getString(context, "currency"))));
+                        StringArgument.getString(context, "currency"))));
     }
 
     @Override

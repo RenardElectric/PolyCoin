@@ -1,6 +1,6 @@
 package polycube.polycoin.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -40,28 +40,24 @@ public final class CurrencyCommand extends PolyCommand {
         return super.getCommand(name, buildContext)
                 .then(Commands.literal("list").executes(context -> listCurrencies(context.getSource())))
                 .then(Commands.literal("info").executes(context -> showCurrencyInfo(context.getSource(), null)).then(
-                        Commands.argument(ID_ARGUMENT, StringArgumentType.string())
-                                .suggests(CurrencyArgument::suggestCurrencies)
+                        Commands.argument(ID_ARGUMENT, StringArgument.string())
+                                .suggests(suggest(CurrencyArgument::suggestCurrencies))
                                 .executes(context -> showCurrencyInfo(
                                         context.getSource(),
-                                        StringArgumentType.getString(context, ID_ARGUMENT)
+                                        StringArgument.getString(context, ID_ARGUMENT)
                                 ))
                 ))
                 .then(Commands.literal("default")
                         .executes(context -> defaultCurrency(context.getSource(), null))
-                        .then(Commands.argument(ID_ARGUMENT, StringArgumentType.string())
-                                .requires(this::canManageCurrencies)
-                                .suggests(CurrencyArgument::suggestCurrencies)
-                                .executes(context -> defaultCurrency(context.getSource(), StringArgumentType.getString(context, ID_ARGUMENT)))
+                        .then(Commands.argument(ID_ARGUMENT, StringArgument.string())
+                                .requires(hasPermission(PermissionLevel.GAMEMASTERS))
+                                .suggests(suggest(CurrencyArgument::suggestCurrencies))
+                                .executes(context -> defaultCurrency(context.getSource(), StringArgument.getString(context, ID_ARGUMENT)))
                         )
                 )
-                .then(createCommand(buildContext).requires(this::canManageCurrencies))
-                .then(deleteCommand().requires(this::canManageCurrencies))
-                .then(modifyCommand(buildContext).requires(this::canManageCurrencies));
-    }
-
-    private boolean canManageCurrencies(CommandSourceStack source) {
-        return hasPermission(source, PermissionLevel.GAMEMASTERS);
+                .then(createCommand().requires(hasPermission(PermissionLevel.GAMEMASTERS)))
+                .then(deleteCommand().requires(hasPermission(PermissionLevel.GAMEMASTERS)))
+                .then(modifyCommand().requires(hasPermission(PermissionLevel.GAMEMASTERS)));
     }
 
     private int listCurrencies(CommandSourceStack source) {
@@ -114,20 +110,20 @@ public final class CurrencyCommand extends PolyCommand {
         return 1;
     }
 
-    private ArgumentBuilder<CommandSourceStack, ?> createCommand(CommandBuildContext buildContext) {
+    private ArgumentBuilder<CommandSourceStack, ?> createCommand() {
         return Commands.literal("create").then(
-                Commands.argument(ID_ARGUMENT, StringArgumentType.string()).then(
-                        Commands.argument("name", StringArgumentType.string()).then(
-                                Commands.argument("denomination", StringArgumentType.string()).then(
-                                        Commands.argument("icon", ItemArgument.item(buildContext)).then(
-                                                Commands.argument("default_balance", StringArgumentType.word())
+                Commands.argument(ID_ARGUMENT, StringArgument.string()).then(
+                        Commands.argument("name", StringArgument.string()).then(
+                                Commands.argument("denomination", StringArgument.string()).then(
+                                        Commands.argument("icon", ItemArgument.item()).then(
+                                                Commands.argument("default_balance", StringArgument.word())
                                                         .executes(context -> createCurrency(
                                                                 context.getSource(),
-                                                                StringArgumentType.getString(context, ID_ARGUMENT),
-                                                                StringArgumentType.getString(context, "name"),
-                                                                StringArgumentType.getString(context, "denomination"),
+                                                                StringArgument.getString(context, ID_ARGUMENT),
+                                                                StringArgument.getString(context, "name"),
+                                                                StringArgument.getString(context, "denomination"),
                                                                 ItemArgument.getItem(context, "icon").item().value(),
-                                                                StringArgumentType.getString(context, "default_balance")
+                                                                StringArgument.getString(context, "default_balance")
                                                         ))
                                         )
                                 )
@@ -138,8 +134,8 @@ public final class CurrencyCommand extends PolyCommand {
 
     private ArgumentBuilder<CommandSourceStack, ?> deleteCommand() {
         return deletionArguments(Commands.literal("delete"))
-                .then(deletionArguments(Commands.argument(ID_ARGUMENT, StringArgumentType.string())
-                        .suggests((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "confirm"))));
+                .then(deletionArguments(Commands.argument(ID_ARGUMENT, StringArgument.string())
+                        .suggests(suggest((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "confirm")))));
     }
 
     private <T extends ArgumentBuilder<CommandSourceStack, T>> T deletionArguments(T command) {
@@ -148,34 +144,34 @@ public final class CurrencyCommand extends PolyCommand {
                         deleteCurrency(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT))));
     }
 
-    private ArgumentBuilder<CommandSourceStack, ?> modifyCommand(CommandBuildContext buildContext) {
-        return modificationArguments(Commands.literal("modify"), buildContext)
-                .then(modificationArguments(Commands.argument(ID_ARGUMENT, StringArgumentType.string())
-                        .suggests((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "name", "denomination", "icon", "default_balance")), buildContext));
+    private ArgumentBuilder<CommandSourceStack, ?> modifyCommand() {
+        return modificationArguments(Commands.literal("modify"))
+                .then(modificationArguments(Commands.argument(ID_ARGUMENT, StringArgument.string())
+                        .suggests(suggest((context, builder) -> CurrencyArgument.suggestCurrencies(context, builder, "name", "denomination", "icon", "default_balance")))));
     }
 
-    private <T extends ArgumentBuilder<CommandSourceStack, T>> T modificationArguments(T command, CommandBuildContext buildContext) {
+    private <T extends ArgumentBuilder<CommandSourceStack, T>> T modificationArguments(T command) {
         return command
                 .then(Commands.literal("name")
                         .executes(context -> queryName(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT)))
-                        .then(Commands.argument("value", StringArgumentType.string())
+                        .then(Commands.argument("value", StringArgument.string())
                                 .executes(context -> setName(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT),
-                                        StringArgumentType.getString(context, "value")))))
+                                        StringArgument.getString(context, "value")))))
                 .then(Commands.literal("denomination")
                         .executes(context -> queryDenomination(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT)))
-                        .then(Commands.argument("value", StringArgumentType.string())
+                        .then(Commands.argument("value", StringArgument.string())
                                 .executes(context -> setDenomination(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT),
-                                        StringArgumentType.getString(context, "value")))))
+                                        StringArgument.getString(context, "value")))))
                 .then(Commands.literal("icon")
                         .executes(context -> queryIcon(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT)))
-                        .then(Commands.argument("value", ItemArgument.item(buildContext))
+                        .then(Commands.argument("value", ItemArgument.item())
                                 .executes(context -> setIcon(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT),
                                         ItemArgument.getItem(context, "value").item().value()))))
                 .then(Commands.literal("default_balance")
                         .executes(context -> queryDefaultBalance(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT)))
-                        .then(Commands.argument("value", StringArgumentType.string())
+                        .then(Commands.argument("value", StringArgument.string())
                                 .executes(context -> setDefaultBalance(context.getSource(), PolyCoinIdentifierArgument.getOptionalId(context, ID_ARGUMENT),
-                                        StringArgumentType.getString(context, "value")))));
+                                        StringArgument.getString(context, "value")))));
     }
 
     private int createCurrency(
