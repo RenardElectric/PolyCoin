@@ -183,6 +183,7 @@ the account owners through the commands in [Start playing](#start-playing).
 | `/polycoin currency create <id> <name> <denomination> <icon> <default_balance>`      | Create a currency; the icon is a registered Minecraft item ID.                                    |
 | `/polycoin currency delete [id] [confirm]`                                           | Preview, then permanently delete a non-default currency and all accounts using it.                |
 | `/polycoin currency modify [id] <name\|denomination\|icon\|default_balance> [value]` | Read or change a property; starting-balance changes affect only automatic accounts created later. |
+| `/polycoin pnj [limit] [currency]`                                                   | Spawn a leaderboard NPC. Its skin cycles through distinct owners of displayed accounts every 100 ticks. |
 | `/polycoin as <player> <account\|balance\|pay> ...`                                  | Run supported commands as another profile; account and balance actions support offline players.   |
 
 These operations use Minecraft's **Gamemasters** permission level. Public currency list, info and

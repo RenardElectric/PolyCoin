@@ -157,17 +157,17 @@ public final class PnjCommand extends PolyCommand {
             }
 
             var entries = data.getTopAccounts(currency.getId(), limit).result().orElse(List.of());
-            if (entries.isEmpty()) {
-                return false;
+            var accountsChanged = !topAccounts.equals(entries);
+            topAccounts = entries;
+            var owners = entries.stream()
+                    .flatMap(entry -> entry.owners().stream().sorted())
+                    .distinct().toList();
+            if (owners.isEmpty()) {
+                return accountsChanged;
             }
 
             var topPlayer = getTopPlayerId();
-            var topPlayerId = entries.getFirst().owners().stream().findFirst().orElseGet(UUID::randomUUID);
-            var accountsChanged = !topAccounts.equals(entries);
-            if (accountsChanged) {
-                topAccounts = entries;
-            }
-
+            var topPlayerId = owners.get((owners.indexOf(topPlayer) + 1) % owners.size());
             var playerChanged = !topPlayerId.equals(topPlayer);
             if (playerChanged) {
                 tag.putString(PLAYER_ID_TAG, topPlayerId.toString());

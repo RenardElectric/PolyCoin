@@ -4,10 +4,13 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.Items;
 import polycube.polycoin.PolyCoin;
 import polycube.polycoin.commands.commandArguments.PolyCoinIdentifierArgument;
 
 import java.math.BigInteger;
+import java.util.Set;
+import java.util.UUID;
 
 public final class CommandIntegrationGameTests {
     @GameTest
@@ -165,6 +168,29 @@ public final class CommandIntegrationGameTests {
         sender.discard();
         target.discard();
         helper.succeed();
+    }
+
+    @GameTest(maxTicks = 230)
+    public void leaderboardCyclesThroughSharedOwners(GameTestHelper helper) throws CommandSyntaxException {
+        var player = GameTestSupport.player(helper);
+        var data = PolyCoin.INSTANCE.getData(helper.getLevel().getServer());
+        var currency = uniqueId("skins", player);
+        data.createCurrency(currency, "Skins", "S", Items.EMERALD, BigInteger.ZERO).getOrThrow();
+        var owners = Set.of(player.getUUID(), UUID.randomUUID());
+        var account = data.createAccount(owners, uniqueId("shared", player), "Shared", Items.CHEST, currency).getOrThrow();
+        account.setBalance(BigInteger.TEN);
+        GameTestSupport.executeAsAdmin(helper, player, "polycoin pnj 1 " + currency);
+        var mannequin = helper.getEntities(EntityTypes.MANNEQUIN).getFirst();
+        var ordered = owners.stream().sorted().toList();
+        for (int i = 0; i <= 2; i++) {
+            var expected = ordered.get(i % ordered.size());
+            helper.runAfterDelay(5 + i * 100, () -> helper.assertTrue(
+                    mannequin.getProfile().partialProfile().id().equals(expected), "Expected skin for " + expected));
+        }
+        helper.runAfterDelay(210, () -> {
+            player.discard();
+            helper.succeed();
+        });
     }
 
     @GameTest
