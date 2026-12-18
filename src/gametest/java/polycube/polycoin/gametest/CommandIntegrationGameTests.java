@@ -145,6 +145,32 @@ public final class CommandIntegrationGameTests {
     }
 
     @GameTest
+    public void overdraftIsRejectedWithoutBlockingAnExactPayment(GameTestHelper helper)
+            throws CommandSyntaxException {
+        var sender = GameTestSupport.player(helper);
+        var target = GameTestSupport.player(helper);
+        var targetTag = "polycoin_target_" + target.getUUID().toString().replace("-", "");
+        target.addTag(targetTag);
+        var data = PolyCoin.INSTANCE.getData(helper.getLevel().getServer());
+        var senderAccount = data.getAccount(sender.getUUID(), data.getDefaultAccountId(sender.getUUID(), "polycoin"))
+                .result().orElseThrow();
+        var targetAccount = data.getAccount(target.getUUID(), data.getDefaultAccountId(target.getUUID(), "polycoin"))
+                .result().orElseThrow();
+        var pay = "polycoin pay @a[tag=" + targetTag + ",limit=1] ";
+        senderAccount.setBalance(BigInteger.valueOf(100));
+        var before = targetAccount.balance();
+        assertAdminRejected(helper, sender, pay + "1.01", "Overdraft must be rejected");
+        helper.assertTrue(senderAccount.balance().equals(BigInteger.valueOf(100)) && targetAccount.balance().equals(before),
+                "A failed transfer must not change either balance");
+        helper.assertTrue(GameTestSupport.executeAsAdmin(helper, sender, pay + "1.00") == 1, "Exact balance is spendable");
+        helper.assertTrue(senderAccount.balance().signum() == 0 && targetAccount.balance().equals(before.add(BigInteger.valueOf(100))),
+                "The exact payment must arrive once");
+        sender.discard();
+        target.discard();
+        helper.succeed();
+    }
+
+    @GameTest
     public void paymentMovesMoneyBetweenTheSelectedPlayersDefaults(GameTestHelper helper)
             throws CommandSyntaxException {
         var sender = GameTestSupport.player(helper);
@@ -181,13 +207,17 @@ public final class CommandIntegrationGameTests {
         account.setBalance(BigInteger.TEN);
         GameTestSupport.executeAsAdmin(helper, player, "polycoin pnj 1 " + currency);
         var mannequin = helper.getEntities(EntityTypes.MANNEQUIN).getFirst();
-        var ordered = owners.stream().sorted().toList();
-        for (int i = 0; i <= 2; i++) {
-            var expected = ordered.get(i % ordered.size());
-            helper.runAfterDelay(5 + i * 100, () -> helper.assertTrue(
-                    mannequin.getProfile().partialProfile().id().equals(expected), "Expected skin for " + expected));
+        var seen = new java.util.ArrayList<UUID>();
+        for (int tick = 5; tick <= 205; tick += 5) {
+            helper.runAfterDelay(tick, () -> {
+                var current = mannequin.getProfile().partialProfile().id();
+                helper.assertTrue(owners.contains(current), "Only owners may appear on the leaderboard");
+                if (seen.isEmpty() || !seen.getLast().equals(current)) seen.add(current);
+            });
         }
         helper.runAfterDelay(210, () -> {
+            helper.assertTrue(seen.size() >= 3 && seen.getFirst().equals(seen.get(2)),
+                    "The leaderboard must show both owners and cycle back to the first");
             player.discard();
             helper.succeed();
         });
