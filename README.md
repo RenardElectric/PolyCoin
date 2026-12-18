@@ -245,8 +245,7 @@ The `build` task compiles the mod, runs its configured checks and writes artifac
 |-----------------------------------|-----------------------------------------------------------------------------------|
 | `src/main/java/polycube/polycoin` | Server initializer, commands, Common Economy provider, validation and persistence |
 | `src/main/resources`              | Fabric metadata and default currency/account icon assets                          |
-| `.github/workflows`               | Build and release automation                                                      |
-| `.github/scripts`                 | Shared CI metadata, release and summary scripts                                   |
+| `.github/workflows`               | [minecraft-ci](https://github.com/RenardElectric/minecraft-ci) callers            |
 
 Before submitting a change, run the build command above and confirm there are no errors.
 
