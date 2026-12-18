@@ -196,8 +196,8 @@ public final class CommandIntegrationGameTests {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 230)
-    public void leaderboardCyclesThroughSharedOwners(GameTestHelper helper) throws CommandSyntaxException {
+    @GameTest(maxTicks = 340)
+    public void leaderboardCyclesOnlyThroughFirstPlaceOwners(GameTestHelper helper) throws CommandSyntaxException {
         var player = GameTestSupport.player(helper);
         var data = PolyCoin.INSTANCE.getData(helper.getLevel().getServer());
         var currency = uniqueId("skins", player);
@@ -205,19 +205,27 @@ public final class CommandIntegrationGameTests {
         var owners = Set.of(player.getUUID(), UUID.randomUUID());
         var account = data.createAccount(owners, uniqueId("shared", player), "Shared", Items.CHEST, currency).getOrThrow();
         account.setBalance(BigInteger.TEN);
-        GameTestSupport.executeAsAdmin(helper, player, "polycoin pnj 1 " + currency);
+        var challenger = UUID.randomUUID();
+        var runnerUp = data.createAccount(Set.of(challenger), uniqueId("runner", player), "Runner", Items.CHEST, currency).getOrThrow();
+        runnerUp.setBalance(BigInteger.ONE);
+        GameTestSupport.executeAsAdmin(helper, player, "polycoin pnj 2 " + currency);
         var mannequin = helper.getEntities(EntityTypes.MANNEQUIN).getFirst();
         var seen = new java.util.ArrayList<UUID>();
         for (int tick = 5; tick <= 205; tick += 5) {
             helper.runAfterDelay(tick, () -> {
                 var current = mannequin.getProfile().partialProfile().id();
-                helper.assertTrue(owners.contains(current), "Only owners may appear on the leaderboard");
+                helper.assertTrue(owners.contains(current), "Only first-place owners may appear as the NPC skin");
                 if (seen.isEmpty() || !seen.getLast().equals(current)) seen.add(current);
             });
         }
         helper.runAfterDelay(210, () -> {
             helper.assertTrue(seen.size() >= 3 && seen.getFirst().equals(seen.get(2)),
                     "The leaderboard must show both owners and cycle back to the first");
+            runnerUp.setBalance(BigInteger.valueOf(20));
+        });
+        helper.runAfterDelay(320, () -> {
+            helper.assertTrue(challenger.equals(mannequin.getProfile().partialProfile().id()),
+                    "The NPC must switch to the new first-place account's owner");
             player.discard();
             helper.succeed();
         });
