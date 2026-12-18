@@ -22,9 +22,9 @@ public final class PolyCoinEconomyAccountData {
     public record LeaderboardEntry(Set<UUID> owners, Identifier accountId, Component accountName, BigInteger balance) {}
     public record CurrencyStatistics(int accountCount, BigInteger totalBalance) {}
 
-    private static final Comparator<LeaderboardEntry> LEADERBOARD_ORDER =
-            Comparator.comparing(LeaderboardEntry::balance).reversed()
-                    .thenComparing(entry -> entry.accountId().toString());
+    private static final Comparator<PolyCoinEconomyAccount> LEADERBOARD_ORDER =
+            Comparator.comparing(PolyCoinEconomyAccount::balance).reversed()
+                    .thenComparing(PolyCoinEconomyAccount::getId);
 
     public static final Item DEFAULT_ACCOUNT_ICON = Items.BUNDLE;
     public static final String DEFAULT_ACCOUNT_ID = "main_account";
@@ -129,16 +129,16 @@ public final class PolyCoinEconomyAccountData {
             var entries = new PriorityQueue<>(Math.min(limit, 64), LEADERBOARD_ORDER.reversed());
             for (var account : accounts.values()) {
                 if (!account.usesCurrency(currencyId)) continue;
-                var entry = new LeaderboardEntry(account.owners(), account.id(), account.name(), account.balance());
-                if (entries.size() < limit) entries.add(entry);
-                else if (LEADERBOARD_ORDER.compare(entry, entries.peek()) < 0) {
+                if (entries.size() < limit) entries.add(account);
+                else if (LEADERBOARD_ORDER.compare(account, entries.peek()) < 0) {
                     entries.remove();
-                    entries.add(entry);
+                    entries.add(account);
                 }
             }
-            var result = new ArrayList<>(entries);
-            result.sort(LEADERBOARD_ORDER);
-            return List.copyOf(result);
+            // Only copy owner sets and create display components for the winning accounts.
+            return entries.stream().sorted(LEADERBOARD_ORDER)
+                    .map(account -> new LeaderboardEntry(account.owners(), account.id(), account.name(), account.balance()))
+                    .toList();
         });
     }
 
